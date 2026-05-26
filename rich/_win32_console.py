@@ -316,6 +316,34 @@ _SetConsoleTitle.argtypes = [wintypes.LPCWSTR]
 _SetConsoleTitle.restype = wintypes.BOOL
 
 
+_WriteConsoleW = windll.kernel32.WriteConsoleW
+_WriteConsoleW.argtypes = [
+    wintypes.HANDLE,
+    wintypes.LPCWSTR,
+    wintypes.DWORD,
+    ctypes.POINTER(wintypes.DWORD),
+    ctypes.c_void_p,
+]
+_WriteConsoleW.restype = wintypes.BOOL
+
+
+def WriteConsoleW(
+    handle: wintypes.HANDLE, text: str
+) -> int:
+    """Writes a Unicode string to the console via the Win32 WriteConsoleW API.
+
+    Args:
+        handle (wintypes.HANDLE): Console output handle.
+        text (str): The text to write.
+
+    Returns:
+        int: Number of characters written.
+    """
+    num_chars = wintypes.DWORD(0)
+    _WriteConsoleW(handle, text, len(text), byref(num_chars), None)
+    return num_chars.value
+
+
 def SetConsoleTitle(title: str) -> bool:
     """Sets the title of the current console window
 
@@ -370,8 +398,19 @@ class LegacyWindowsTerm:
         self._default_attrs = self._default_fore | (self._default_back << 4)
 
         self._file = file
-        self.write = file.write
+        self._write_console = WriteConsoleW
         self.flush = file.flush
+
+    def write(self, text: str) -> int:
+        """Write text to the console using WriteConsoleW for proper Unicode support.
+
+        Args:
+            text (str): The text to write to the console.
+
+        Returns:
+            int: Number of characters written.
+        """
+        return self._write_console(self._handle, text)
 
     @property
     def cursor_position(self) -> WindowsCoordinates:
